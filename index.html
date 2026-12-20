@@ -1,0 +1,102 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minha Rotina — Perda de Peso</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#f0fdfa;color:#134e4a;padding:16px 16px 90px}
+h1{font-size:24px;margin:4px 0}h2{font-size:17px;margin:22px 0 8px}.sub{color:#5f7a76;font-size:14px}
+.card{background:#fff;border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 1px 4px #0001}
+.item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e6f2f0}
+.item:last-child{border:0}.hora{font-weight:700;color:#0f766e;min-width:52px}.nome{flex:1}
+button{background:#0f766e;color:#fff;border:0;border-radius:999px;padding:9px 14px;font-size:14px}
+button.sec{background:#ccfbf1;color:#115e59}button.feito{background:#16a34a}
+input,select{padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;width:100%}
+.linha{display:flex;gap:8px}.linha>*{flex:1}.prog{height:12px;background:#ccfbf1;border-radius:99px;overflow:hidden}
+.prog div{height:100%;background:#0f766e;transition:.3s}.grande{font-size:30px;font-weight:800}
+small{color:#5f7a76}
+</style></head><body>
+<h1>⚖️ Minha Rotina</h1><div class="sub" id="data"></div>
+<div class="card"><div class="linha"><div><div class="grande" id="pct">0%</div><small>do dia concluído</small></div>
+<div><div class="grande" id="pesoAtual">—</div><small>peso atual (kg)</small></div></div>
+<div class="prog"><div id="barra" style="width:0%"></div></div></div>
+
+<h2>🕐 Rotina de hoje</h2><div class="card" id="rotina"></div>
+
+<h2>✅ Tarefas e obrigações</h2><div class="card"><div id="tarefas"></div>
+<div class="linha"><input id="novaTarefa" placeholder="Nova tarefa..."><button onclick="addTarefa()">Adicionar</button></div></div>
+
+<h2>💧 Água</h2><div class="card"><div class="grande"><span id="agua">0</span> ml</div>
+<div class="prog"><div id="barraAgua" style="width:0%"></div></div><small>Meta: 2.000 ml</small><br><br>
+<button onclick="addAgua(250)">+250 ml</button> <button class="sec" onclick="addAgua(500)">+500 ml</button></div>
+
+<h2>🏃 Exercício</h2><div class="card"><div class="linha"><input id="exNome" placeholder="Ex.: caminhada"><input id="exMin" type="number" placeholder="min"></div><br>
+<button onclick="addEx()">Registrar</button><div id="exLista"></div></div>
+
+<h2>⚖️ Peso</h2><div class="card"><div class="linha"><input id="peso" type="number" step="0.1" placeholder="Peso de hoje (kg)"><button onclick="addPeso()">Salvar</button></div>
+<div id="pesoLista"></div></div>
+
+<h2>⚙️ Meus horários</h2><div class="card" id="horarios"></div>
+<div class="card"><button onclick="notificar()">🔔 Ativar notificações</button>
+<p><small>Instale na tela inicial: no iPhone, Compartilhar → Adicionar à Tela de Início. As notificações locais funcionam com o app aberto/recente; os lembretes diários do Muse continuam valendo.</small></p></div>
+
+<script>
+const ROTINA=[["acordar","☀️ Acordar","06:30"],["cafe","🍳 Café da manhã","07:00"],["almoco","🍽️ Almoço","12:00"],
+["cafeTarde","☕ Café da tarde","15:30"],["exercicio","🏃 Exercício","17:30"],["jantar","🥗 Jantar / lanche","19:30"],["dormir","🌙 Dormir","22:30"]];
+const hoje=new Date().toISOString().slice(0,10);
+let db=JSON.parse(localStorage.getItem("rotinaPeso")||"{}");
+db.dias=db.dias||{};db.horarios=db.horarios||{};db.pesos=db.pesos||[];
+let dia=db.dias[hoje]=db.dias[hoje]||{feitos:{},tarefas:[],agua:0,exercicios:[]};
+const salvar=()=>localStorage.setItem("rotinaPeso",JSON.stringify(db));
+document.getElementById("data").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+function render(){
+ const r=document.getElementById("rotina");r.innerHTML="";
+ let feitos=0;
+ ROTINA.forEach(([id,nome,padrao])=>{
+  const hora=db.horarios[id]||padrao, feito=!!dia.feitos[id]; if(feito)feitos++;
+  r.innerHTML+=`<div class="item"><span class="hora">${hora}</span><span class="nome">${nome}</span>
+  <button class="${feito?'feito':''}" onclick="marcar('${id}')">${feito?'Feito ✓':'Marcar'}</button></div>`;});
+ const pct=Math.round(feitos/ROTINA.length*100);
+ pctEl=document.getElementById("pct");pctEl.textContent=pct+"%";document.getElementById("barra").style.width=pct+"%";
+ const t=document.getElementById("tarefas");t.innerHTML=dia.tarefas.length?"":"<small>Nenhuma tarefa ainda.</small>";
+ dia.tarefas.forEach((x,i)=>{t.innerHTML+=`<div class="item"><span class="nome" style="${x.feita?'text-decoration:line-through':''}">${x.texto}</span>
+ <button class="${x.feita?'feito':''}" onclick="marcarTarefa(${i})">${x.feita?'Feita ✓':'Marcar'}</button></div>`;});
+ document.getElementById("agua").textContent=dia.agua;
+ document.getElementById("barraAgua").style.width=Math.min(100,dia.agua/20)+"%";
+ document.getElementById("exLista").innerHTML=dia.exercicios.map(e=>`<div class="item"><span class="nome">${e.nome}</span><b>${e.min} min</b></div>`).join("");
+ const ultimo=db.pesos[db.pesos.length-1];
+ document.getElementById("pesoAtual").textContent=ultimo?ultimo.kg:"—";
+ document.getElementById("pesoLista").innerHTML=db.pesos.slice(-7).reverse().map(p=>`<div class="item"><span class="nome">${p.data}</span><b>${p.kg} kg</b></div>`).join("");
+ const h=document.getElementById("horarios");h.innerHTML="";
+ ROTINA.forEach(([id,nome,padrao])=>{h.innerHTML+=`<div class="item"><span class="nome">${nome}</span>
+ <input type="time" style="width:130px;flex:none" value="${db.horarios[id]||padrao}" onchange="mudarHora('${id}',this.value)"></div>`;});
+ salvar();
+}
+function marcar(id){dia.feitos[id]=!dia.feitos[id];render()}
+function addTarefa(){const v=document.getElementById("novaTarefa").value.trim();if(!v)return;dia.tarefas.push({texto:v,feita:false});document.getElementById("novaTarefa").value="";render()}
+function marcarTarefa(i){dia.tarefas[i].feita=!dia.tarefas[i].feita;render()}
+function addAgua(ml){dia.agua+=ml;render()}
+function addEx(){const n=document.getElementById("exNome").value.trim(),m=+document.getElementById("exMin").value;if(!n||!m)return;dia.exercicios.push({nome:n,min:m});render()}
+function addPeso(){const kg=+document.getElementById("peso").value;if(!kg)return;db.pesos=db.pesos.filter(p=>p.data!==hoje);db.pesos.push({data:hoje,kg});render()}
+function mudarHora(id,v){db.horarios[id]=v;render()}
+async function notificar(){
+ if(!("Notification" in window))return alert("Este navegador não suporta notificações.");
+ const p=await Notification.requestPermission();
+ if(p==="granted"){new Notification("Minha Rotina ⚖️",{body:"Notificações ativadas! Bora cuidar da rotina, Fabio.",icon:"icon-192.png"});agendar();}
+ else alert("Permissão negada. Ative nas configurações do celular.");
+}
+function agendar(){
+ if(Notification.permission!=="granted")return;
+ const agora=new Date();
+ ROTINA.forEach(([id,nome,padrao])=>{
+  const [h,m]=(db.horarios[id]||padrao).split(":").map(Number);
+  const alvo=new Date();alvo.setHours(h,m,0,0);
+  const espera=alvo-agora;
+  if(espera>0&&espera<12*3600*1000&&!dia.feitos[id])
+   setTimeout(()=>new Notification("Minha Rotina",{body:"Hora de: "+nome,icon:"icon-192.png"}),espera);
+ });
+}
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+render();agendar();
+</script></body></html>
